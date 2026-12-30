@@ -21,7 +21,8 @@ outputs:
     description: "The actual version of Python installed"
     value: ${{ steps.python-version.outputs.version }}
 
-# Define the runs configuration
+# Define the runs configuration. Every bash step runs scripts/uv-setup.sh, which reads the inputs
+# from INPUT_* environment variables; see docs/design/setup.md.
 runs:
   using: "composite"
   steps:
@@ -36,9 +37,7 @@ runs:
     - name: Get Python version
       id: python-version
       shell: bash
-      run: |
-        VERSION=$(python --version 2>&1 | cut -d' ' -f2 || echo "not-installed")
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
+      run: bash "${GITHUB_ACTION_PATH}/scripts/uv-setup.sh" python-version
 
     # Cache UV installation
     - name: Cache UV installation
@@ -50,27 +49,15 @@ runs:
     # Install UV
     - name: Install UV
       shell: bash
-      run: |
-        if ! command -v uv &> /dev/null; then
-          if [[ "${{ inputs.version }}" == "latest" ]]; then
-            curl -LsSf https://astral.sh/uv/install.sh | sh
-          else
-            curl -LsSf https://astral.sh/uv/${{ inputs.version }}/install.sh | sh
-          fi
-          
-          # Add UV to PATH for current session
-          export PATH="$HOME/.local/bin:$PATH"
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
-        fi
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+      run: bash "${GITHUB_ACTION_PATH}/scripts/uv-setup.sh" install
 
     # Get UV version
     - name: Get UV version
       id: uv-version
       shell: bash
-      run: |
-        export PATH="$HOME/.local/bin:$PATH"
-        VERSION=$(uv --version | cut -d' ' -f2)
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
+      run: bash "${GITHUB_ACTION_PATH}/scripts/uv-setup.sh" uv-version
 
     # Cache UV cache directory
     - name: Cache UV cache directory
@@ -93,9 +80,7 @@ runs:
     # Configure UV environment
     - name: Configure UV environment
       shell: bash
-      run: |
-        export PATH="$HOME/.local/bin:$PATH"
-        echo "UV_IN_PROJECT=true" >> $GITHUB_ENV
+      run: bash "${GITHUB_ACTION_PATH}/scripts/uv-setup.sh" configure
 
 # Define the branding for the action in the GitHub Marketplace
 branding:
